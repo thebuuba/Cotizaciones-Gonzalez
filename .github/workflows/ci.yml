@@ -16,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:keep-alive
       - run: npm test -- --run --exclude .worktrees/** --reporter=dot
       - run: npm run build
         env:

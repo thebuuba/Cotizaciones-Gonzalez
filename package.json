@@ -11,6 +11,8 @@
     "test": "vitest",
     "test:watch": "vitest",
     "test:style-audit": "node --test scripts/interface-style-audit.node-test.mjs",
+    "test:keep-alive": "node --test scripts/supabase-keep-alive.node-test.mjs",
+    "keep-alive": "node scripts/supabase-keep-alive.mjs",
     "check:ui": "node scripts/interface-style-audit.mjs",
     "test:e2e": "playwright test",
     "typecheck": "tsc -b --pretty false"

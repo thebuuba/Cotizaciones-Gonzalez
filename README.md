@@ -34,19 +34,31 @@ npm run test:e2e
 
 ## Keep-alive de Supabase
 
-El workflow `Supabase keep-alive` consulta la base cada seis horas, a las
-00:17, 06:17, 12:17 y 18:17 UTC. Se puede ejecutar manualmente desde Actions.
-Configura en el repositorio de GitHub la variable `SUPABASE_URL` y el secreto
-`SUPABASE_PUBLISHABLE_KEY` con la URL y clave pública del proyecto.
+El workflow `Supabase keep-alive` mantiene activa la base de datos PostgreSQL desde GitHub Actions:
 
-La consulta anónima a `export_diagnostics` debe responder `200` con `[]`:
-comprueba PostgreSQL sin exponer filas protegidas por RLS ni usar claves de
-administrador. No modifica datos y falla si la consulta no funciona o devuelve filas.
+1. **Consulta programada cada 6 horas (`database-check`):**
+   - Ejecuta `node scripts/supabase-keep-alive.mjs` a las 00:17, 06:17, 12:17 y 18:17 UTC (y también se puede lanzar manualmente con `workflow_dispatch` o localmente con `npm run keep-alive`).
+   - Usa la variable de repositorio `SUPABASE_URL` y el secreto `SUPABASE_PUBLISHABLE_KEY` con `permissions: {}`.
+2. **Protección contra desactivación automática a los 60 días (`keep-schedule-active`):**
+   - [GitHub desactiva los workflows programados de repositorios públicos tras 60 días sin commits en la rama por defecto](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows).
+   - Los días 1 y 15 de cada mes a las 03:23 UTC, este job aislado (sin acceso a secretos de Supabase) revisa la antigüedad del último commit en `main`; solo si pasaron **45 días o más**, crea un commit vacío (`[skip ci]`) para reiniciar el contador de 60 días sin tocar archivos del proyecto.
 
-Esto reduce el riesgo de pausa por inactividad en Free; no garantiza que nunca
-se pause. [Supabase recomienda un plan de pago para evitar esa pausa](https://supabase.com/docs/guides/platform/free-project-pausing).
-Además, [GitHub desactiva los workflows programados de repositorios públicos tras 60 días sin actividad](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows).
-Revisa Actions y sus avisos de fallo, y vuelve a habilitar el workflow si se desactiva.
+### Consulta en PostgreSQL y seguridad
+
+- La migración `add_keep_alive` crea la tabla dedicada `public.keep_alive` con una única fila (`id = 1`), RLS habilitado y permiso exclusivo `SELECT` para `anon` y `authenticated` (sin permisos de escritura).
+- `scripts/supabase-keep-alive.mjs` consulta primero `public.keep_alive` (lectura real de índice + fila en PostgreSQL, con `Cache-Control: no-cache, no-store` y reintentos ante fallos transitorios).
+- Si la migración `add_keep_alive` aún no se ha aplicado en el proyecto remoto, hace fallback automático a `export_diagnostics` verificando estrictamente que RLS devuelva `[]` y falla si aparece cualquier fila privada.
+
+Aplica la migración en Supabase cuando quieras activar la tabla dedicada:
+
+```bash
+supabase login
+supabase link --project-ref yyfrfptxzaokmfcsfoxf
+supabase db push --linked --dry-run
+supabase db push --linked
+```
+
+Esto reduce al mínimo el riesgo de pausa por inactividad en el plan Free; para garantía contractual sin pausas, [Supabase recomienda un plan de pago](https://supabase.com/docs/guides/platform/free-project-pausing).
 
 ## Verificación esencial
 
