@@ -14,16 +14,17 @@ describe('App shell', () => {
     expect(screen.getByRole('link', { name: 'Saltar al contenido' })).toHaveAttribute('href', '#main-content')
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
 
-    for (const destination of ['Inicio', 'Cotizaciones', 'Clientes', 'Ajustes']) {
+    for (const destination of ['Inicio', 'Cotizaciones', 'Ajustes']) {
       expect(screen.getByRole('link', { name: destination })).toBeInTheDocument()
     }
+    expect(screen.queryByRole('link', { name: 'Clientes' })).not.toBeInTheDocument()
   })
 
   it('keeps creation inside the quotations panel instead of the bottom navigation', () => {
     render(<App />)
 
     const navigation = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(within(navigation).getAllByRole('link')).toHaveLength(4)
+    expect(within(navigation).getAllByRole('link')).toHaveLength(3)
     expect(within(navigation).queryByRole('link', { name: 'Nueva cotización' })).not.toBeInTheDocument()
     expect(screen.queryByTestId('header-create-action')).not.toBeInTheDocument()
   })
@@ -58,7 +59,7 @@ describe('App shell', () => {
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'Acabados Modernos Gonzalez' })).toBeInTheDocument()
-    for (const destination of ['Cotizaciones', 'Clientes', 'Ajustes']) {
+    for (const destination of ['Cotizaciones', 'Ajustes']) {
       await user.click(screen.getByRole('link', { name: destination }))
       expect(await screen.findByRole('heading', { level: 1, name: destination })).toBeInTheDocument()
     }

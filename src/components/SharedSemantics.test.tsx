@@ -19,8 +19,8 @@ describe('shared interface semantics', () => {
     render(<MemoryRouter><BottomNav /></MemoryRouter>)
 
     const navigation = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(within(navigation).getAllByRole('listitem')).toHaveLength(4)
-    expect(within(navigation).getAllByRole('link')).toHaveLength(4)
+    expect(within(navigation).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(navigation).getAllByRole('link')).toHaveLength(3)
   })
 
   it('announces changing sync state without making static quotation badges live', () => {
