@@ -106,4 +106,5 @@ export class AppDatabase extends Dexie {
   }
 }
 
-export const db = new AppDatabase()
+export const isLocalDemoMode = import.meta.env.DEV && import.meta.env.VITE_LOCAL_DEMO === 'true'
+export const db = new AppDatabase(isLocalDemoMode ? 'cotizaciones-local-demo' : 'cotizaciones')

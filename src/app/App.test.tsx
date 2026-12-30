@@ -71,10 +71,10 @@ describe('App shell', () => {
 
     await user.click(screen.getByRole('link', { name: 'Cotizaciones' }))
     await screen.findByRole('heading', { level: 1, name: 'Cotizaciones' })
-    await user.click(screen.getByRole('link', { name: 'Nueva cotización' }))
+    await user.click(screen.getByRole('button', { name: 'Nueva cotización' }))
 
     expect(await screen.findByRole('heading', { name: 'Nueva cotización' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Agregar material' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Nueva cotización' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Añadir material' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Navegación principal' })).not.toBeInTheDocument()
   })
 })

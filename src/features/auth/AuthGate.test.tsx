@@ -40,7 +40,7 @@ describe('AuthGate', () => {
     const user = userEvent.setup()
     render(<AuthGate client={client}><p>Privado</p></AuthGate>)
 
-    await screen.findByRole('heading', { name: 'Bienvenido' })
+    await screen.findByRole('heading', { name: 'Acabados Modernos Gonzalez' })
     await user.type(screen.getByLabelText('Correo electrónico'), 'dueno@example.com')
     await user.type(screen.getByLabelText('Contraseña'), 'secreto123')
     await user.click(screen.getByRole('button', { name: 'Entrar' }))
@@ -79,7 +79,7 @@ describe('AuthGate', () => {
     } as unknown as AuthClient
     const user = userEvent.setup()
     render(<AuthGate client={client}><p>Privado</p></AuthGate>)
-    await screen.findByRole('heading', { name: 'Bienvenido' })
+    await screen.findByRole('heading', { name: 'Acabados Modernos Gonzalez' })
 
     act(() => authChange('PASSWORD_RECOVERY', session))
     await user.type(screen.getByLabelText('Nueva contraseña'), 'Nueva-Clave-123!')

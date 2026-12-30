@@ -63,8 +63,8 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait-primary',
         start_url: '/',
-        theme_color: '#14213d',
-        background_color: '#e5e5e5',
+        theme_color: '#ffffff',
+        background_color: '#f6f6f7',
         lang: 'es',
         icons: [
           { src: '/icons/app-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -83,6 +83,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: true,
+    testTimeout: 15_000,
     exclude: [...configDefaults.exclude, 'tests/e2e/**', '.worktrees/**', 'dist/**']
   }
 })

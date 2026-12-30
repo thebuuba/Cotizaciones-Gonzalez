@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useState, type FormEvent } from 'react'
+import { ArrowRight } from 'lucide-react'
+import { SwipeButton } from '../../components/SwipeButton'
+import { AuthBrand } from './AuthBrand'
 
 export function AuthScreen({ client }: { client: SupabaseClient }) {
   const [email, setEmail] = useState('')
@@ -34,5 +37,5 @@ export function AuthScreen({ client }: { client: SupabaseClient }) {
     }
   }
 
-  return <main className="auth-screen"><section className="auth-card"><header className="auth-header"><span className="auth-eyebrow">Acabados Modernos</span><h1>Bienvenido</h1><p>Accede a tus cotizaciones y respaldos.</p></header><form onSubmit={(event) => void submit(event)}><label><span>Correo electrónico</span><input name="email" type="email" inputMode="email" autoComplete="username" spellCheck="false" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label><span>Contraseña</span><input name="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label><button className="button button--primary" type="submit" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</button><button className="button auth-recovery" type="button" onClick={() => void recover()} disabled={loading}>Olvidé mi contraseña</button></form>{message && <span className="form-message" role="status">{message}</span>}</section></main>
+  return <main className="auth-screen"><section className="auth-card"><AuthBrand /><header className="auth-header"><h1>Acabados Modernos Gonzalez</h1><p>Transformamos tus espacios con estilo y calidad</p></header><form onSubmit={(event) => void submit(event)}><label><span>Correo electrónico</span><input name="email" type="email" inputMode="email" autoComplete="username" spellCheck="false" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label><span>Contraseña</span><input name="password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label><SwipeButton type="submit" icon={<ArrowRight />} disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</SwipeButton><button className="button auth-recovery" type="button" onClick={() => void recover()} disabled={loading}>Olvidé mi contraseña</button></form>{message && <span className="form-message" role="status">{message}</span>}</section></main>
 }

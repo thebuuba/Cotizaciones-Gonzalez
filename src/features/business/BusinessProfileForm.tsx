@@ -1,6 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import { Check, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Check, LoaderCircle, Plus, Trash2, TriangleAlert } from 'lucide-react'
 
+import { CircleButton } from '../../components/Ui'
+import { SwipeButton } from '../../components/SwipeButton'
 import { createDefaultBusinessProfile } from '../../db/defaults'
 import { FormErrorSummary } from '../../components/FormErrorSummary'
 import { businessProfileSchema, type BusinessProfileDraft } from './businessProfileSchema'
@@ -88,8 +90,8 @@ export function BusinessProfileForm({ initialValue = empty, onSave }: {
         {errors.businessName && <span className="field-error settings-form-error">{errors.businessName}</span>}
         <label className="settings-form-block"><span>Lema principal</span><textarea {...textField('tagline')} /></label>
         <label className="settings-form-row"><span>Teléfono</span><input type="tel" {...textField('headerPhone')} /></label>
-        <label className="settings-form-file"><span>Logo</span><input type="file" accept="image/*" onChange={selectLogo} /></label>
-        <label className="settings-form-file"><span>Sello</span><input type="file" accept="image/*" onChange={selectStamp} /></label>
+        <label className="settings-form-file"><span>Logo</span><span className="upload-button" aria-hidden="true">{logoBlob ? 'Cambiar' : 'Subir'}</span><input className="sr-only" aria-label="Logo" type="file" accept="image/*" onChange={selectLogo} /></label>
+        <label className="settings-form-file"><span>Sello</span><span className="upload-button" aria-hidden="true">{stampBlob ? 'Cambiar' : 'Subir'}</span><input className="sr-only" aria-label="Sello" type="file" accept="image/*" onChange={selectStamp} /></label>
       </div>
       <p className="settings-ios-help">Identidad visible en el encabezado de cada documento.</p>
     </section>
@@ -106,22 +108,22 @@ export function BusinessProfileForm({ initialValue = empty, onSave }: {
     </section>
 
     <section className="settings-form-section" aria-labelledby="business-accounts-title">
-      <h3 id="business-accounts-title">Cuentas bancarias</h3>
+      <div className="settings-section-title"><h3 id="business-accounts-title">Cuentas bancarias</h3><CircleButton label="Añadir cuenta" onClick={() => { markDirty(); setValue((current) => ({ ...current, bankAccounts: [...current.bankAccounts, { id: crypto.randomUUID(), bank: '', type: 'Ahorro', number: '' }] })) }}><Plus /></CircleButton></div>
       <div className="settings-bank-list">
         {value.bankAccounts.map((account, index) => <fieldset className="settings-bank-card" key={account.id}>
-          <legend>Cuenta {index + 1}</legend>
+          <legend>Cuenta {index + 1}</legend><CircleButton className="danger" label={`Eliminar cuenta ${index + 1}`} onClick={() => { markDirty(); setValue((current) => ({ ...current, bankAccounts: current.bankAccounts.filter((_, position) => position !== index) })) }}><Trash2 /></CircleButton>
           <label className="settings-form-row"><span>Banco</span><input aria-label={`Banco ${index + 1}`} value={account.bank} onChange={(event) => updateAccount(index, 'bank', event.target.value)} /></label>
           <label className="settings-form-row"><span>Tipo</span><input aria-label={`Tipo de cuenta ${index + 1}`} value={account.type} onChange={(event) => updateAccount(index, 'type', event.target.value)} /></label>
-          <label className="settings-form-row"><span>Número</span><input aria-label={`Número de cuenta ${index + 1}`} value={account.number} onChange={(event) => updateAccount(index, 'number', event.target.value)} /></label>
+          <label className="settings-form-row"><span>Número</span><input className="numeric" aria-label={`Número de cuenta ${index + 1}`} value={account.number} onChange={(event) => updateAccount(index, 'number', event.target.value)} /></label>
         </fieldset>)}
       </div>
       <p className="settings-ios-help">Datos de pago incluidos al final de la cotización.</p>
     </section>
 
     <section className="settings-form-section" aria-labelledby="business-terms-title">
-      <h3 id="business-terms-title">Términos y condiciones</h3>
+      <div className="settings-section-title"><h3 id="business-terms-title">Términos y condiciones</h3><CircleButton label="Añadir término" onClick={() => { markDirty(); setValue((current) => ({ ...current, terms: [...current.terms, ''] })) }}><Plus /></CircleButton></div>
       <div className="settings-form-group settings-form-group--blocks">
-        {value.terms.map((term, index) => <label className="settings-form-block" key={index}><span>Término {index + 1}</span><textarea value={term} onChange={(event) => updateTerm(index, event.target.value)} /></label>)}
+        {value.terms.map((term, index) => <label className="settings-form-block" key={index}><span>Término {index + 1}<CircleButton className="danger" label={`Eliminar término ${index + 1}`} onClick={() => { markDirty(); setValue((current) => ({ ...current, terms: current.terms.filter((_, position) => position !== index) })) }}><Trash2 /></CircleButton></span><textarea value={term} onChange={(event) => updateTerm(index, event.target.value)} /></label>)}
       </div>
     </section>
 
@@ -140,9 +142,9 @@ export function BusinessProfileForm({ initialValue = empty, onSave }: {
         {saveState === 'saved' && <span className="settings-save-feedback--saved" role="status"><Check aria-hidden="true" />Cambios guardados</span>}
         {saveState === 'error' && <span className="settings-save-feedback--error" role="alert"><TriangleAlert aria-hidden="true" />No se pudo guardar</span>}
       </span>
-      {dirty && <button className="button button--primary" type="submit" disabled={saveState === 'saving'}>
-        {saveState === 'saving' ? <><LoaderCircle className="is-spinning" aria-hidden="true" />Guardando</> : <><Check aria-hidden="true" />Guardar</>}
-      </button>}
+      {dirty && <SwipeButton type="submit" icon={<Check />} disabled={saveState === 'saving'}>
+        {saveState === 'saving' ? <><LoaderCircle className="is-spinning" aria-hidden="true" />Guardando</> : <>Guardar</>}
+      </SwipeButton>}
     </div>}
   </form>
 }

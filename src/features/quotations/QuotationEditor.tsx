@@ -1,5 +1,9 @@
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { BottomSheet, CircleButton } from '../../components/Ui'
+import { SwipeButton } from '../../components/SwipeButton'
+import { formatQuantity } from './presentation'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 
 import type { ClientRecord } from '../../db/repositories'
@@ -8,14 +12,14 @@ import type { BusinessProfile, Client, MaterialItem, QuotationSnapshot } from '.
 import { formatPhone, parseMoneyInput, quotationDraftSchema, type QuotationDraft } from './quotationSchema'
 import { useAutosave } from './useAutosave'
 
-const units = ['Metro', 'Fundas', 'Galón', 'm²', 'pie', 'caja', 'libra', 'kilogramo', 'tonelada', 'litro', 'bulto', 'rollo', 'varilla', 'placa', 'tabla', 'lote', 'par', 'docena', 'global']
-const newMaterial = () => ({ id: crypto.randomUUID(), description: '', quantity: '', unit: 'unidad', unitPrice: '' })
+const units = ['unidad', 'Metro', 'Fundas', 'Galón', 'm²', 'pie', 'caja', 'libra', 'kilogramo', 'tonelada', 'litro', 'bulto', 'rollo', 'varilla', 'placa', 'tabla', 'lote', 'par', 'docena', 'global']
+const newMaterial = () => ({ id: crypto.randomUUID(), description: '', quantity: '1', unit: 'unidad', unitPrice: '' })
 
 function initialDraft(initialValue?: QuotationSnapshot): QuotationDraft {
   if (!initialValue) return {
     clientId: '', clientName: '', clientPhone: '', clientAddress: '',
     issueDate: new Date().toISOString().slice(0, 10), labor: '', observations: '',
-    materials: [newMaterial()],
+    materials: [],
   }
   return {
     clientId: initialValue.quotation.clientId,
@@ -43,14 +47,16 @@ function safeMaterialTotal(quantity: string, unitPrice: string): number {
   }
 }
 
-export function QuotationEditor({ business, clients, initialValue, initialClientId, initialLocationId, onSave }: {
+export function QuotationEditor({ business, clients, initialValue, initialClientId, initialLocationId, estimatedNumber, onSave }: {
   business: BusinessProfile
   clients: ClientRecord[]
   initialValue?: QuotationSnapshot
   initialClientId?: string
   initialLocationId?: string
+  estimatedNumber?: string
   onSave: (snapshot: QuotationSnapshot) => Promise<void>
 }) {
+  const [sheet, setSheet] = useState<{ index?: number; value: QuotationDraft['materials'][number] }>()
   const createdAt = useRef(initialValue?.quotation.createdAt ?? new Date().toISOString())
   const quotationId = useRef(initialValue?.quotation.id ?? crypto.randomUUID())
   const inlineClientId = useRef(crypto.randomUUID())
@@ -63,7 +69,7 @@ export function QuotationEditor({ business, clients, initialValue, initialClient
     defaults.clientAddress = preselected.locations.find((location) => location.id === initialLocationId)?.address ?? preselected.client.address
   }
   const { control, getValues, register, resetField, setValue, formState: { dirtyFields } } = useForm<QuotationDraft>({ defaultValues: defaults })
-  const { fields, append, remove, swap } = useFieldArray({ control, name: 'materials', keyName: 'fieldKey' })
+  const { fields, append, remove, swap, update } = useFieldArray({ control, name: 'materials', keyName: 'fieldKey' })
   const draft = useWatch({ control }) as QuotationDraft
 
   const snapshot = useMemo(() => {
@@ -145,7 +151,11 @@ export function QuotationEditor({ business, clients, initialValue, initialClient
     }
   }
 
-  const rowTotals = draft.materials.map((item) => safeMaterialTotal(item.quantity, item.unitPrice))
+  const watchedMaterials = draft.materials ?? []
+  const rowTotals = fields.map((field, index) => {
+    const item = watchedMaterials[index] ?? field
+    return safeMaterialTotal(item.quantity, item.unitPrice)
+  })
   const laborMinor = (() => { try { return draft.labor.trim() ? parseMoneyInput(draft.labor) : 0 } catch { return 0 } })()
   const totals = calculateQuotationTotals(rowTotals.map((total) => ({ quantityMilli: 1_000, unitPriceMinor: total })), laborMinor)
   const chooseClient = (clientId: string) => {
@@ -169,72 +179,39 @@ export function QuotationEditor({ business, clients, initialValue, initialClient
   const displayedStatus = manualStatus === 'idle' ? autosave.status : manualStatus
   const statusText = manualMessage || ({ idle: '', pending: 'Guardando…', saving: 'Guardando…', saved: 'Guardado', error: 'Error al guardar' }[displayedStatus])
 
-  return <form className="quotation-editor quotation-editor--ios" onSubmit={(event) => { event.preventDefault(); void saveNow() }}>
-    <header className="editor-intro">
-      <span>{initialValue ? 'Edición' : 'Cotización'}</span>
-      <h1>{initialValue ? 'Editar cotización' : 'Nueva cotización'}</h1>
-      {initialValue && <p>Actualiza los datos necesarios.</p>}
-    </header>
-
-    <fieldset className="editor-section editor-section--grouped">
-      <legend className="sr-only">Datos del cliente</legend>
-      <div className="editor-section-heading"><span>Cliente</span><h2>Datos del cliente</h2></div>
-      <div className="editor-group">
-        {clients.length > 0 && <label className="editor-row"><span>Cliente</span><select {...register('clientId')} onChange={(event) => chooseClient(event.target.value)}><option value="">Nuevo cliente</option>{clients.map(({ client }) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>}
-        <label className="editor-row"><span>Nombre</span><span className="sr-only"> del cliente</span><input {...register('clientName')} aria-label="Nombre del cliente" placeholder="Nombre del cliente" /></label>
-        <label className="editor-row"><span>Teléfono</span><input type="tel" {...register('clientPhone')} onChange={(e) => { const formatted = formatPhone(e.target.value); setValue('clientPhone', formatted, { shouldDirty: true }) }} placeholder="809-000-0000" /></label>
-        <label className="editor-row"><span>Dirección</span><input {...register('clientAddress')} placeholder="Dirección del proyecto" /></label>
-        <label className="editor-row"><span>Fecha</span><input type="date" {...register('issueDate')} /></label>
-      </div>
-    </fieldset>
-
-    <fieldset className="editor-section editor-section--grouped editor-materials-section">
-      <legend className="sr-only">Materiales de la cotización</legend>
-      <div className="editor-section-heading editor-section-heading--action">
-        <div><span>Materiales</span><h2>Materiales de la cotización</h2></div>
-        <button className="editor-text-action" type="button" aria-label="Agregar material" onClick={() => append(newMaterial())}><Plus aria-hidden="true" />Agregar</button>
-      </div>
-      <ol className="material-list" aria-label="Materiales de la cotización">{fields.map((field, index) => <li className="material-card" key={field.fieldKey}>
-        <div className="material-card__heading"><strong>Material {index + 1}</strong><div className="material-actions">
-          <button className="icon-button" type="button" disabled={index === 0} onClick={() => swap(index, index - 1)} aria-label={`Subir material ${index + 1}`}><ArrowUp aria-hidden="true" /></button>
-          <button className="icon-button" type="button" disabled={index === fields.length - 1} onClick={() => swap(index, index + 1)} aria-label={`Bajar material ${index + 1}`}><ArrowDown aria-hidden="true" /></button>
-          <button className="icon-button icon-button--danger" type="button" disabled={fields.length === 1} onClick={() => remove(index)} aria-label={`Eliminar material ${index + 1}`}><Trash2 aria-hidden="true" /></button>
-        </div></div>
-        <div className="material-card__body">
-          <label className="editor-row editor-row--stack"><span>Descripción<span className="sr-only"> {index + 1}</span></span><input aria-label={`Descripción ${index + 1}`} {...register(`materials.${index}.description`)} placeholder="Ej. Pintura interior" /></label>
-          <div className="editor-material-pair">
-            <label className="editor-compact-field"><span>Cantidad<span className="sr-only"> {index + 1}</span></span><input aria-label={`Cantidad ${index + 1}`} inputMode="decimal" {...register(`materials.${index}.quantity`)} placeholder="0" /></label>
-            <label className="editor-compact-field"><span>Unidad<span className="sr-only"> {index + 1}</span></span><select aria-label={`Unidad ${index + 1}`} {...register(`materials.${index}.unit`)}>{units.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
-          </div>
-          <div className="editor-price-row">
-            <label htmlFor={`material-price-${index}`}>Precio unitario<span className="sr-only"> {index + 1}</span></label>
-            <div className="money-input"><span>RD$</span><input aria-label={`Precio unitario ${index + 1}`} id={`material-price-${index}`} inputMode="decimal" {...register(`materials.${index}.unitPrice`)} placeholder="0.00" /></div>
-          </div>
-          <div className="row-total"><span>Total</span><strong data-testid={`material-total-${index}`}>{formatMoney(rowTotals[index] ?? 0)}</strong></div>
-        </div>
-      </li>)}</ol>
-      <button className="editor-add-material" type="button" onClick={() => append(newMaterial())}><Plus aria-hidden="true" />Agregar otro material</button>
-    </fieldset>
-
-    <fieldset className="editor-section editor-section--grouped totals-section">
-      <legend className="sr-only">Totales de la cotización</legend>
-      <div className="editor-section-heading"><span>Resumen</span><h2>Totales</h2></div>
-      <div className="editor-group">
-        <div className="editor-summary-row"><span>Total de materiales</span><strong data-testid="materials-total">{formatMoney(totals.materialsMinor)}</strong></div>
-        <div className="editor-summary-row editor-summary-row--input"><label htmlFor="quotation-labor">Mano de obra instalación</label><div className="money-input"><span>RD$</span><input id="quotation-labor" inputMode="decimal" {...register('labor')} placeholder="0.00" /></div></div>
-        <div className="editor-summary-row general-total"><span>Total general</span><strong data-testid="general-total">{formatMoney(totals.totalMinor)}</strong></div>
-      </div>
-    </fieldset>
-
-    <fieldset className="editor-section editor-section--grouped">
-      <legend className="sr-only">Observaciones</legend>
-      <div className="editor-section-heading"><span>Notas</span><h2>Observaciones</h2></div>
-      <label className="editor-notes"><span className="sr-only">Observaciones</span><textarea rows={5} {...register('observations')} placeholder="Agrega condiciones, detalles o aclaraciones para el cliente…" /></label>
-    </fieldset>
-
-    <footer className="editor-save-panel">
-      <span className={`save-state save-state--${displayedStatus}`} aria-live="polite">{statusText}</span>
-      <button className="button button--primary editor-save-button" type="submit" disabled={manualStatus === 'saving'}><Save aria-hidden="true" />{manualStatus === 'saving' ? 'Guardando…' : 'Guardar cotización'}</button>
-    </footer>
+  return <form className="quotation-editor" onSubmit={(event) => { event.preventDefault(); void saveNow() }}>
+    <div className="quotation-topbar"><Link className="circle-button" aria-label="Cancelar" to={initialValue ? `/cotizaciones/${initialValue.quotation.id}` : '/cotizaciones'}><ChevronLeft aria-hidden="true" /></Link><strong>{initialValue?.quotation.number || estimatedNumber || 'COT-…'}</strong><CircleButton label="Guardar" disabled={manualStatus === 'saving'} onClick={() => void saveNow()}><Check /></CircleButton></div>
+    <header className="editor-intro"><h1>{initialValue ? 'Editar cotización' : 'Nueva cotización'}</h1>{statusText && <span className={`save-state save-state--${displayedStatus}`} role={displayedStatus === 'error' ? 'alert' : 'status'}>{statusText}</span>}</header>
+    <div className="editor-fields">
+      {clients.length > 0 && <label className="editor-field"><span>Cliente guardado</span><select aria-label="Cliente guardado" {...register('clientId')} onChange={(event) => chooseClient(event.target.value)}><option value="">Nuevo cliente</option>{clients.map(({ client }) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>}
+      <label className="editor-field"><span>Cliente</span><input {...register('clientName')} aria-label="Nombre del cliente" placeholder="Nombre del cliente" /></label>
+      <label className="editor-field"><span>Teléfono</span><input type="tel" {...register('clientPhone')} onChange={(event) => setValue('clientPhone', formatPhone(event.target.value), { shouldDirty: true })} placeholder="809-000-0000" /></label>
+      <label className="editor-field"><span>Dirección</span><input {...register('clientAddress')} placeholder="Lugar del proyecto" /></label>
+      <label className="editor-field"><span>Fecha</span><input type="date" {...register('issueDate')} /></label>
+    </div>
+    <section className="detail-section"><div className="section-heading"><h2>Materiales</h2><CircleButton label="Añadir material" onClick={() => setSheet({ value: newMaterial() })}><Plus /></CircleButton></div>
+      {fields.length ? <ol className="material-editor-list" aria-label="Materiales de la cotización">{fields.map((field, index) => { const item = watchedMaterials[index] ?? field; const parsedQty = Number(item.quantity.replace(',', '.')); return <li key={field.fieldKey}><button className="material-editor-open" type="button" aria-label={`Editar material ${index + 1}: ${item.description}`} onClick={() => setSheet({ index, value: { ...getValues(`materials.${index}`) } })}><span><strong>{item.description}</strong><small>{formatQuantity(Number.isFinite(parsedQty) ? Math.round(parsedQty * 1000) : 0)} {item.unit} × {formatMoney((() => { try { return parseMoneyInput(item.unitPrice) } catch { return 0 } })())}</small></span><b className="numeric" data-testid={`material-total-${index}`}>{formatMoney(rowTotals[index] ?? 0)}</b></button><span className="material-reorder"><CircleButton label={`Subir material ${index + 1}`} disabled={index === 0} onClick={() => swap(index, index - 1)}><ArrowUp /></CircleButton><CircleButton label={`Bajar material ${index + 1}`} disabled={index === fields.length - 1} onClick={() => swap(index, index + 1)}><ArrowDown /></CircleButton></span></li> })}</ol> : <p className="material-empty">Toca + para añadir el primer material.</p>}
+    </section>
+    <label className="editor-field"><span>Mano de obra (RD$)</span><input inputMode="decimal" {...register('labor')} placeholder="0.00" /></label>
+    <label className="editor-field"><span>Observaciones</span><textarea rows={5} {...register('observations')} placeholder="Trabajo a realizar" /></label>
+    <section className="editor-total"><span>Total general</span><strong className="numeric" data-testid="general-total">{formatMoney(totals.totalMinor)}</strong><small>Materiales <span data-testid="materials-total">{formatMoney(totals.materialsMinor)}</span> · Mano de obra {formatMoney(totals.laborMinor)}</small></section>
+    <div className="floating-action"><SwipeButton type="submit" icon={<Check />} disabled={manualStatus === 'saving'}>{manualStatus === 'saving' ? 'Guardando…' : 'Guardar cotización'}</SwipeButton></div>
+    {sheet && <MaterialSheet key={sheet.value.id} value={sheet.value} editing={sheet.index !== undefined} onClose={() => setSheet(undefined)} onSave={(item) => { if (sheet.index === undefined) append(item); else update(sheet.index, item); setSheet(undefined) }} onDelete={sheet.index === undefined ? undefined : () => { remove(sheet.index!); setSheet(undefined) }} />}
   </form>
+}
+
+function MaterialSheet({ value: initial, editing, onClose, onSave, onDelete }: { value: QuotationDraft['materials'][number]; editing: boolean; onClose: () => void; onSave: (value: QuotationDraft['materials'][number]) => void; onDelete?: () => void }) {
+  const [value, setValue] = useState(initial)
+  const [error, setError] = useState('')
+  const change = (field: keyof typeof value, next: string) => setValue((current) => ({ ...current, [field]: next }))
+  const availableUnits = value.unit.trim() && !units.includes(value.unit) ? [value.unit, ...units] : units
+  const subtotal = safeMaterialTotal(value.quantity, value.unitPrice)
+  return <BottomSheet title={editing ? 'Editar material' : 'Nuevo material'} onClose={onClose}><form className="material-sheet" noValidate onSubmit={(event) => {
+    event.stopPropagation(); event.preventDefault()
+    try {
+      if (!value.description.trim() || !value.unit.trim()) throw new Error('Completa la descripción y la unidad.')
+      parseQuantityToMilli(value.quantity); parseMoneyInput(value.unitPrice)
+      onSave({ ...value, description: value.description.trim(), unit: value.unit.trim() })
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Revisa los datos del material.') }
+  }}><label>Descripción<input autoFocus value={value.description} onChange={(event) => change('description', event.target.value)} placeholder="Ej. Cemento Cibao" /></label><div className="material-sheet__row"><label>Cantidad<input inputMode="decimal" value={value.quantity} onChange={(event) => change('quantity', event.target.value)} /></label><label>Unidad<select value={value.unit} onChange={(event) => change('unit', event.target.value)}>{availableUnits.map((unit) => <option value={unit} key={unit}>{unit}</option>)}</select></label><label>Precio<input aria-label="Precio unitario" inputMode="decimal" value={value.unitPrice} onChange={(event) => change('unitPrice', event.target.value)} placeholder="0.00" /></label></div>{error && <p className="field-error" role="alert">{error}</p>}{onDelete && <button className="material-sheet__delete danger" type="button" onClick={onDelete}><Trash2 aria-hidden="true" />Eliminar material</button>}<button className="button button--primary material-sheet__submit" type="submit"><Check aria-hidden="true" />Guardar · {formatMoney(subtotal)}</button></form></BottomSheet>
 }

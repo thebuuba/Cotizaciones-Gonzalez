@@ -1,56 +1,19 @@
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Cloud, LogOut, RefreshCw } from 'lucide-react'
-
 import { businessProfileRepository, useSync } from '../../app/providers'
+import { AppHeader } from '../../components/AppHeader'
 import { PageHeader } from '../../components/PageHeader'
-import { SyncBadge } from '../../components/SyncBadge'
 import { createDefaultBusinessProfile } from '../../db/defaults'
 import { PwaInstallCard } from '../../pwa/PwaInstallCard'
 import { BusinessProfileForm, type BusinessProfileFormValue } from '../business/BusinessProfileForm'
-
 export function SettingsPage() {
   const storedProfile = useLiveQuery(() => businessProfileRepository.get())
   const sync = useSync()
+  const [syncing, setSyncing] = useState(false)
+  const [message, setMessage] = useState('')
   const profile = storedProfile ?? createDefaultBusinessProfile('business-default', new Date().toISOString())
-  const save = async (value: BusinessProfileFormValue) => businessProfileRepository.save({
-    id: profile.id,
-    ...value,
-    updatedAt: new Date().toISOString(),
-  })
-
-  return <div className="settings-page settings-ios">
-    <PageHeader title="Ajustes" subtitle="Configura la aplicación y los datos de tu negocio" />
-
-    <section className="settings-ios-section" aria-labelledby="settings-app-title">
-      <h2 id="settings-app-title">Aplicación</h2>
-      <div className="settings-ios-group">
-        <PwaInstallCard />
-        <div className="settings-ios-row settings-ios-row--sync">
-          <span className="settings-ios-icon"><Cloud aria-hidden="true" /></span>
-          <span className="settings-ios-copy">
-            <strong>Respaldo en la nube</strong>
-            <small>Protege y sincroniza tus datos.</small>
-          </span>
-          <span className="settings-ios-status"><SyncBadge state={sync.state} /></span>
-          <button className="settings-ios-action" type="button" onClick={() => void sync.syncNow()} aria-label="Sincronizar ahora">
-            <RefreshCw aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      <p className="settings-ios-help">La aplicación guarda los cambios localmente y los respalda cuando hay conexión.</p>
-    </section>
-
-    <BusinessProfileForm key={storedProfile?.updatedAt ?? 'default'} initialValue={profile} onSave={save} />
-
-    {sync.signOut && <section className="settings-ios-section settings-ios-session" aria-labelledby="settings-session-title">
-      <h2 id="settings-session-title">Sesión</h2>
-      <div className="settings-ios-group">
-        <button className="settings-ios-logout" type="button" onClick={() => {
-          if (window.confirm('¿Seguro que deseas cerrar sesión?')) void sync.signOut?.()
-        }}>
-          <LogOut aria-hidden="true" />Cerrar sesión
-        </button>
-      </div>
-    </section>}
-  </div>
+  const save = async (value: BusinessProfileFormValue) => businessProfileRepository.save({ id: profile.id, ...value, updatedAt: new Date().toISOString() })
+  const synchronize = async () => { setSyncing(true); setMessage(''); try { await sync.syncNow() } catch { setMessage('No se pudo sincronizar. Tus cambios siguen guardados en este dispositivo.') } finally { setSyncing(false) } }
+  return <div className="settings-page"><AppHeader /><PageHeader title="Ajustes" subtitle="La aplicación y los datos de tu negocio" /><section className="settings-actions" aria-label="Aplicación"><PwaInstallCard /><button type="button" className="tone-blue" aria-label="Sincronizar ahora" disabled={syncing} onClick={() => void synchronize()}><span className="settings-sync-icons"><Cloud aria-hidden="true" /><RefreshCw aria-hidden="true" className={syncing ? 'is-spinning' : ''} /></span><strong>Respaldo</strong><small role="status">{syncing ? 'Sincronizando…' : ({ synced: 'Sincronizado', pending: 'Pendiente', offline: 'Sin conexión', error: 'Error' }[sync.state])}</small></button></section>{message && <p className="field-error" role="alert">{message}</p>}<BusinessProfileForm key={storedProfile?.updatedAt ?? 'default'} initialValue={profile} onSave={save} />{sync.signOut && <button className="settings-ios-logout" type="button" onClick={() => { if (window.confirm('¿Seguro que deseas cerrar sesión?')) void sync.signOut?.().catch(() => setMessage('No se pudo cerrar sesión. Inténtalo de nuevo.')) }}><LogOut aria-hidden="true" />Cerrar sesión</button>}</div>
 }

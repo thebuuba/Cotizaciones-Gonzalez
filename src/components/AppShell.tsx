@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { BottomNav } from './BottomNav'
 
@@ -38,11 +38,16 @@ export function AppShell() {
     previousPathRef.current = location.pathname
   }, [location.pathname])
 
-  return <div className="app-frame">
+  const [navCompact, setNavCompact] = useState(false)
+  const hideTabs = location.pathname === '/cotizaciones/nueva' || /\/(editar|documento)$/.test(location.pathname)
+
+  return <div className={`app-frame${!hideTabs && navCompact ? ' is-nav-compact' : ''}`}>
     <a className="skip-link" href="#main-content">Saltar al contenido</a>
-    <main id="main-content" className="app-content" tabIndex={-1}>
+    <main id="main-content" className={`app-content${hideTabs ? ' app-content--no-tabs' : ''}`} tabIndex={-1}>
       <div className={`route-transition route-transition--${direction}`} key={routeKey}><Outlet /></div>
     </main>
-    <BottomNav />
+    {!hideTabs && <BottomNav onCompactChange={setNavCompact} />}
   </div>
 }
+
+export const PhoneLayout = AppShell
