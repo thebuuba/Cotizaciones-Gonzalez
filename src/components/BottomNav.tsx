@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { FileText, Home, Settings } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 
@@ -34,7 +34,9 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const stretchTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const holdDurationRef = useRef(NAV_INITIAL_COLLAPSE_MS)
-  const interactingRef = useRef(false)
+  const mouseHoverRef = useRef(false)
+  const keyboardFocusRef = useRef(false)
+  const lastPointerTypeRef = useRef<string>('touch')
   const previousIndexRef = useRef(activeIndex)
 
   const clearCollapseTimer = useCallback(() => {
@@ -44,10 +46,10 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
     }
   }, [])
 
-  const scheduleCollapse = useCallback((delayMs: number) => {
+  const scheduleCollapse = useCallback((delayMs: number, ignoreHover = false) => {
     clearCollapseTimer()
     holdDurationRef.current = delayMs
-    if (interactingRef.current) return
+    if (!ignoreHover && (mouseHoverRef.current || keyboardFocusRef.current)) return
     collapseTimerRef.current = globalThis.setTimeout(() => {
       setCompact(true)
       collapseTimerRef.current = undefined
@@ -96,7 +98,7 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
       setCompact(false)
       triggerStretch(direction, direction)
     }
-    scheduleCollapse(NAV_INITIAL_COLLAPSE_MS)
+    scheduleCollapse(NAV_INITIAL_COLLAPSE_MS, lastPointerTypeRef.current !== 'mouse')
   }, [activeIndex, scheduleCollapse, triggerStretch])
 
   useEffect(() => () => {
@@ -106,15 +108,25 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
     }
   }, [clearCollapseTimer])
 
+  const handlePointerDownCapture = (event: PointerEvent<HTMLElement>) => {
+    lastPointerTypeRef.current = event.pointerType || 'touch'
+    if (event.pointerType !== 'mouse') {
+      mouseHoverRef.current = false
+      keyboardFocusRef.current = false
+    }
+  }
+
   const handleTabClick = (index: number, side: StretchOrigin) => {
     const direction: StretchOrigin = index === activeIndex
       ? side
       : index > activeIndex
         ? 'right'
         : 'left'
+    keyboardFocusRef.current = false
+    if (lastPointerTypeRef.current !== 'mouse') mouseHoverRef.current = false
     setCompact(false)
     triggerStretch(side, direction)
-    scheduleCollapse(NAV_INITIAL_COLLAPSE_MS)
+    scheduleCollapse(NAV_INITIAL_COLLAPSE_MS, lastPointerTypeRef.current !== 'mouse')
   }
 
   const handleWakeClick = (event: MouseEvent<HTMLButtonElement>) => {
@@ -124,19 +136,24 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
       const ratio = (event.clientX - rect.left) / rect.width
       tapOrigin = ratio < 0.34 ? 'left' : ratio > 0.66 ? 'right' : 'center'
     }
+    keyboardFocusRef.current = false
+    if (lastPointerTypeRef.current !== 'mouse') mouseHoverRef.current = false
     setCompact(false)
     triggerStretch(tapOrigin, 'pop-up')
-    scheduleCollapse(NAV_REOPEN_COLLAPSE_MS)
+    scheduleCollapse(NAV_REOPEN_COLLAPSE_MS, lastPointerTypeRef.current !== 'mouse')
   }
 
-  const handleInteractionStart = () => {
-    interactingRef.current = true
+  const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse') return
+    lastPointerTypeRef.current = 'mouse'
+    mouseHoverRef.current = true
     clearCollapseTimer()
   }
 
-  const handleInteractionEnd = () => {
-    interactingRef.current = false
-    if (!compact) scheduleCollapse(holdDurationRef.current)
+  const handlePointerLeave = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== 'mouse') return
+    mouseHoverRef.current = false
+    if (!compact && !keyboardFocusRef.current) scheduleCollapse(holdDurationRef.current)
   }
 
   const navStyle = {
@@ -153,20 +170,24 @@ export function BottomNav({ onCompactChange }: { onCompactChange?: (compact: boo
       data-origin={origin}
       data-stretch={stretch}
       style={navStyle}
-      onMouseEnter={handleInteractionStart}
-      onMouseLeave={handleInteractionEnd}
-      onFocusCapture={() => {
-        interactingRef.current = true
-        clearCollapseTimer()
-        if (compact) {
-          setCompact(false)
-          triggerStretch(destinations[activeIndex].side, 'pop-up')
-          holdDurationRef.current = NAV_REOPEN_COLLAPSE_MS
+      onPointerDownCapture={handlePointerDownCapture}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onKeyDownCapture={(event) => {
+        if (event.key === 'Tab') {
+          keyboardFocusRef.current = true
+          clearCollapseTimer()
+          if (compact) {
+            setCompact(false)
+            triggerStretch(destinations[activeIndex].side, 'pop-up')
+            holdDurationRef.current = NAV_REOPEN_COLLAPSE_MS
+          }
         }
       }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          handleInteractionEnd()
+          keyboardFocusRef.current = false
+          if (!compact && !mouseHoverRef.current) scheduleCollapse(holdDurationRef.current)
         }
       }}
     >

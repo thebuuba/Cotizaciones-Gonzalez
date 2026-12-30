@@ -30,6 +30,44 @@ describe('BottomNav motion and auto-slim behavior', () => {
     expect(screen.getByRole('button', { name: 'Mostrar barra de navegación' })).toBeInTheDocument()
   })
 
+  it('still collapses on touch devices even when tap triggers focus and synthetic touch pointerenter', () => {
+    vi.useFakeTimers()
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <BottomNav />
+      </MemoryRouter>,
+    )
+
+    const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
+    const quotesLink = screen.getByRole('link', { name: 'Cotizaciones' })
+
+    // Simulate iOS Safari touch sequence: pointerenter(touch), pointerdown(touch), focus, click (never fires pointerleave)
+    fireEvent.pointerEnter(nav, { pointerType: 'touch' })
+    fireEvent.pointerDown(quotesLink, { pointerType: 'touch' })
+    fireEvent.focus(quotesLink)
+    fireEvent.click(quotesLink)
+
+    expect(nav).toHaveAttribute('data-state', 'expanded')
+    expect(nav).toHaveAttribute('data-active-index', '1')
+
+    act(() => vi.advanceTimersByTime(NAV_INITIAL_COLLAPSE_MS))
+    expect(nav).toHaveAttribute('data-state', 'compact')
+
+    const wake = screen.getByRole('button', { name: 'Mostrar barra de navegación' })
+    fireEvent.pointerDown(wake, { pointerType: 'touch' })
+    fireEvent.focus(wake)
+    fireEvent.click(wake)
+
+    expect(nav).toHaveAttribute('data-state', 'expanded')
+    expect(nav).toHaveAttribute('data-stretch', 'pop-up')
+
+    act(() => vi.advanceTimersByTime(NAV_INITIAL_COLLAPSE_MS + 1000))
+    expect(nav).toHaveAttribute('data-state', 'expanded')
+
+    act(() => vi.advanceTimersByTime(NAV_REOPEN_COLLAPSE_MS - NAV_INITIAL_COLLAPSE_MS - 1000))
+    expect(nav).toHaveAttribute('data-state', 'compact')
+  })
+
   it('stretches directionally when tapping tabs and pops back up longer when waking from slim state', () => {
     vi.useFakeTimers()
     render(
@@ -50,7 +88,6 @@ describe('BottomNav motion and auto-slim behavior', () => {
     expect(nav).toHaveAttribute('data-state', 'expanded')
     expect(nav).toHaveAttribute('data-stretch', 'pop-up')
 
-    // Stays open longer on manual wake-up (5 seconds vs 2 seconds)
     act(() => vi.advanceTimersByTime(NAV_INITIAL_COLLAPSE_MS + 1000))
     expect(nav).toHaveAttribute('data-state', 'expanded')
 
@@ -58,7 +95,7 @@ describe('BottomNav motion and auto-slim behavior', () => {
     expect(nav).toHaveAttribute('data-state', 'compact')
   })
 
-  it('pauses auto-collapse while hovered and resumes once pointer leaves', () => {
+  it('pauses auto-collapse only while hovered by a mouse pointer and resumes once pointer leaves', () => {
     vi.useFakeTimers()
     render(
       <MemoryRouter initialEntries={['/cotizaciones']}>
@@ -67,11 +104,11 @@ describe('BottomNav motion and auto-slim behavior', () => {
     )
 
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
-    fireEvent.mouseEnter(nav)
+    fireEvent.pointerEnter(nav, { pointerType: 'mouse' })
     act(() => vi.advanceTimersByTime(NAV_REOPEN_COLLAPSE_MS + 2000))
     expect(nav).toHaveAttribute('data-state', 'expanded')
 
-    fireEvent.mouseLeave(nav)
+    fireEvent.pointerLeave(nav, { pointerType: 'mouse' })
     act(() => vi.advanceTimersByTime(NAV_INITIAL_COLLAPSE_MS))
     expect(nav).toHaveAttribute('data-state', 'compact')
   })
