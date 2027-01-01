@@ -3,8 +3,7 @@ import { Copy, EllipsisVertical, Eye, FileText, Pencil, Plus, Search, Trash2, X 
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../../components/AppHeader'
 import { EmptyState } from '../../components/EmptyState'
-import { SwipeButton } from '../../components/SwipeButton'
-import { Menu, SegmentBar, statuses } from '../../components/Ui'
+import { CircleButton, Menu, SegmentBar, statuses } from '../../components/Ui'
 import { formatMoney } from '../../domain/money'
 import type { QuotationSnapshot, QuotationStatus } from '../../domain/types'
 import { formatDate, totalOf } from './presentation'
@@ -38,7 +37,8 @@ export function QuotationsPage({ quotations, loading = false, onDuplicate, onDel
     try { await run(); setMessage(success) } catch { setMessage('No se pudo completar la acción. Inténtalo de nuevo.') } finally { setBusy(false) }
   }
   return <div className="quotations-page" aria-busy={busy}>
-    <AppHeader /><h1>Cotizaciones</h1>
+    <AppHeader />
+    <div className="page-title-row"><h1>Cotizaciones</h1><CircleButton className="circle-button--primary" label="Nueva cotización" onClick={() => navigate('/cotizaciones/nueva')}><Plus /></CircleButton></div>
     <div className="quotation-search" role="search"><Search aria-hidden="true" /><label className="sr-only" htmlFor="quotations-search">Buscar cotizaciones</label><input id="quotations-search" ref={inputRef} type="search" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') clearSearch() }} placeholder="Buscar cliente, lugar o número" autoComplete="off" spellCheck={false} disabled={loading} />{search && <button className="quotation-search__clear" type="button" onClick={clearSearch} aria-label="Limpiar búsqueda"><X aria-hidden="true" /></button>}</div>
     <section className="quotation-list-total" aria-label="Total cotizado"><span>Total cotizado</span><strong className="numeric">{formatMoney(total).replace(/^RD\$\s*/, '')}<span className="currency-unit">RD$</span></strong><SegmentBar label="Distribución por estado" segments={statuses.map((item) => ({ value: filtered.filter(({ quotation }) => quotation.status === item.value).reduce((sum, quote) => sum + totalOf(quote), 0), color: `var(--pastel-${({ approved: 'green', sent: 'blue', draft: 'yellow', rejected: 'peach' } as const)[item.value]})` }))} /></section>
     <div className="status-filters" role="group" aria-label="Filtrar por estado"><button type="button" aria-pressed={status === 'all'} onClick={() => setStatus('all')}>Todas {scoped.length}</button>{statuses.map((item) => <button type="button" key={item.value} aria-pressed={status === item.value} onClick={() => setStatus(item.value)}><span className={`status-dot status-dot--${item.value}`} />{item.label} {scoped.filter(({ quotation }) => quotation.status === item.value).length}</button>)}</div>
@@ -52,6 +52,5 @@ export function QuotationsPage({ quotations, loading = false, onDuplicate, onDel
         <Link className="quotation-card-metric" to={`/cotizaciones/${quotation.id}`}><strong>{formatMoney(totalOf(snapshot))}</strong><small>Total</small></Link><div className="quotation-card-metric"><strong>{statuses.find((item) => item.value === quotation.status)?.label}</strong><small>{formatDate(quotation.issueDate)}</small></div>
       </li>
     })}</ul> : <EmptyState Icon={Search} title="Sin resultados" description={search ? `No encontramos cotizaciones para “${search.trim()}”.` : 'No hay cotizaciones con estos filtros.'} action={<button className="button button--primary" type="button" onClick={() => { clearSearch(); setStatus('all') }}>Limpiar filtros</button>} />}
-    <div className="floating-action floating-action--above-tabs"><SwipeButton icon={<Plus />} onActivate={() => navigate('/cotizaciones/nueva')}>Nueva cotización</SwipeButton></div>
   </div>
 }

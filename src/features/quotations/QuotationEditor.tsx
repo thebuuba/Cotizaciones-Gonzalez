@@ -2,7 +2,6 @@ import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, Trash2 } from 'lucide-rea
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BottomSheet, CircleButton } from '../../components/Ui'
-import { SwipeButton } from '../../components/SwipeButton'
 import { formatQuantity } from './presentation'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 
@@ -180,7 +179,7 @@ export function QuotationEditor({ business, clients, initialValue, initialClient
   const statusText = manualMessage || ({ idle: '', pending: 'Guardando…', saving: 'Guardando…', saved: 'Guardado', error: 'Error al guardar' }[displayedStatus])
 
   return <form className="quotation-editor" onSubmit={(event) => { event.preventDefault(); void saveNow() }}>
-    <div className="quotation-topbar"><Link className="circle-button" aria-label="Cancelar" to={initialValue ? `/cotizaciones/${initialValue.quotation.id}` : '/cotizaciones'}><ChevronLeft aria-hidden="true" /></Link><strong>{initialValue?.quotation.number || estimatedNumber || 'COT-…'}</strong><CircleButton label="Guardar" disabled={manualStatus === 'saving'} onClick={() => void saveNow()}><Check /></CircleButton></div>
+    <div className="quotation-topbar"><Link className="circle-button" aria-label="Cancelar" to={initialValue ? `/cotizaciones/${initialValue.quotation.id}` : '/cotizaciones'}><ChevronLeft aria-hidden="true" /></Link><strong>{initialValue?.quotation.number || estimatedNumber || 'COT-…'}</strong><CircleButton type="submit" className="circle-button--primary" label={manualStatus === 'saving' ? 'Guardando…' : 'Guardar cotización'} disabled={manualStatus === 'saving'}><Check /></CircleButton></div>
     <header className="editor-intro"><h1>{initialValue ? 'Editar cotización' : 'Nueva cotización'}</h1>{statusText && <span className={`save-state save-state--${displayedStatus}`} role={displayedStatus === 'error' ? 'alert' : 'status'}>{statusText}</span>}</header>
     <div className="editor-fields">
       {clients.length > 0 && <label className="editor-field"><span>Cliente guardado</span><select aria-label="Cliente guardado" {...register('clientId')} onChange={(event) => chooseClient(event.target.value)}><option value="">Nuevo cliente</option>{clients.map(({ client }) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>}
@@ -195,7 +194,6 @@ export function QuotationEditor({ business, clients, initialValue, initialClient
     <label className="editor-field"><span>Mano de obra (RD$)</span><input inputMode="decimal" {...register('labor')} placeholder="0.00" /></label>
     <label className="editor-field"><span>Observaciones</span><textarea rows={5} {...register('observations')} placeholder="Trabajo a realizar" /></label>
     <section className="editor-total"><span>Total general</span><strong className="numeric" data-testid="general-total">{formatMoney(totals.totalMinor)}</strong><small>Materiales <span data-testid="materials-total">{formatMoney(totals.materialsMinor)}</span> · Mano de obra {formatMoney(totals.laborMinor)}</small></section>
-    <div className="floating-action"><SwipeButton type="submit" icon={<Check />} disabled={manualStatus === 'saving'}>{manualStatus === 'saving' ? 'Guardando…' : 'Guardar cotización'}</SwipeButton></div>
     {sheet && <MaterialSheet key={sheet.value.id} value={sheet.value} editing={sheet.index !== undefined} onClose={() => setSheet(undefined)} onSave={(item) => { if (sheet.index === undefined) append(item); else update(sheet.index, item); setSheet(undefined) }} onDelete={sheet.index === undefined ? undefined : () => { remove(sheet.index!); setSheet(undefined) }} />}
   </form>
 }

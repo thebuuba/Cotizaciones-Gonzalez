@@ -2,7 +2,6 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Check, LoaderCircle, Plus, Trash2, TriangleAlert } from 'lucide-react'
 
 import { CircleButton } from '../../components/Ui'
-import { SwipeButton } from '../../components/SwipeButton'
 import { createDefaultBusinessProfile } from '../../db/defaults'
 import { FormErrorSummary } from '../../components/FormErrorSummary'
 import { businessProfileSchema, type BusinessProfileDraft } from './businessProfileSchema'
@@ -83,6 +82,18 @@ export function BusinessProfileForm({ initialValue = empty, onSave }: {
 
     <FormErrorSummary errors={errors} />
 
+    {(dirty || saveState !== 'idle') && <div className="settings-ios-savebar">
+      <span className="settings-save-feedback" aria-live="polite">
+        {saveState === 'saving' && <span className="settings-save-feedback--saving" role="status"><LoaderCircle className="is-spinning" aria-hidden="true" />Guardando</span>}
+        {saveState === 'saved' && <span className="settings-save-feedback--saved" role="status"><Check aria-hidden="true" />Cambios guardados</span>}
+        {saveState === 'error' && <span className="settings-save-feedback--error" role="alert"><TriangleAlert aria-hidden="true" />No se pudo guardar</span>}
+        {saveState === 'idle' && dirty && <span>Cambios sin guardar</span>}
+      </span>
+      {dirty && <CircleButton type="submit" className="circle-button--primary" label={saveState === 'saving' ? 'Guardando' : 'Guardar'} disabled={saveState === 'saving'}>
+        {saveState === 'saving' ? <LoaderCircle className="is-spinning" aria-hidden="true" /> : <Check aria-hidden="true" />}
+      </CircleButton>}
+    </div>}
+
     <section className="settings-form-section" aria-labelledby="business-brand-title">
       <h3 id="business-brand-title">Marca</h3>
       <div className="settings-form-group">
@@ -135,16 +146,5 @@ export function BusinessProfileForm({ initialValue = empty, onSave }: {
         <label className="settings-form-block"><span>Mensaje final</span><textarea {...textField('footerFaith')} /></label>
       </div>
     </section>
-
-    {(dirty || saveState !== 'idle') && <div className="settings-ios-savebar">
-      <span className="settings-save-feedback" aria-live="polite">
-        {saveState === 'saving' && <span className="settings-save-feedback--saving" role="status"><LoaderCircle className="is-spinning" aria-hidden="true" />Guardando</span>}
-        {saveState === 'saved' && <span className="settings-save-feedback--saved" role="status"><Check aria-hidden="true" />Cambios guardados</span>}
-        {saveState === 'error' && <span className="settings-save-feedback--error" role="alert"><TriangleAlert aria-hidden="true" />No se pudo guardar</span>}
-      </span>
-      {dirty && <SwipeButton type="submit" icon={<Check />} disabled={saveState === 'saving'}>
-        {saveState === 'saving' ? <><LoaderCircle className="is-spinning" aria-hidden="true" />Guardando</> : <>Guardar</>}
-      </SwipeButton>}
-    </div>}
   </form>
 }

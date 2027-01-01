@@ -115,12 +115,12 @@ describe('QuotationEditor', () => {
     }))
   })
 
-  it('places the main save action after the observations field', () => {
+  it('places the circular save action in the top bar before the form fields', () => {
     renderEditor(<QuotationEditor business={quotationSnapshotFactory().business} clients={[]} onSave={vi.fn()} />)
 
     const observations = screen.getByLabelText('Observaciones')
     const save = screen.getByRole('button', { name: 'Guardar cotización' })
-    expect(observations.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(save.compareDocumentPosition(observations) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('calculates dynamic material rows via bottom sheet and the one labor amount', async () => {

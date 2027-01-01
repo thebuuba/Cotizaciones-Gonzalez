@@ -34,7 +34,7 @@ function quotations() {
 describe('QuotationsPage', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('shows the quotation grid, search bar, status filters, and floating swipe action', async () => {
+  it('shows the quotation grid, search bar, status filters, and circular create button', async () => {
     const user = userEvent.setup()
     const onDuplicate = vi.fn().mockResolvedValue(undefined)
     render(<MemoryRouter><QuotationsPage quotations={quotations()} onDuplicate={onDuplicate} /></MemoryRouter>)
